@@ -2,17 +2,23 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicThumbnail;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Chapter extends Model
 {
+    use HasPublicThumbnail;
+
+    public const MEDIUMS = ['sinhala', 'tamil', 'english'];
+
     /**
      * @var list<string>
      */
     protected $fillable = [
         'grade_id',
+        'medium',
         'chapter_name',
         'slug',
         'description',

@@ -15,10 +15,13 @@ use App\Http\Controllers\PaymentSlipController;
 use App\Http\Controllers\Public\CourseController;
 use App\Http\Controllers\Student\CourseLearnController;
 use App\Http\Controllers\Student\CoursePurchaseController;
+use App\Http\Controllers\Student\VideoCommentController;
+use App\Http\Controllers\Admin\VideoCommentController as AdminVideoCommentController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/courses', [CourseController::class, 'index']);
+Route::get('/courses/filters', [CourseController::class, 'filters']);
 Route::get('/courses/{slug}', [CourseController::class, 'show']);
 
 Route::middleware(['auth:sanctum', 'active'])->get('/user', function (Request $request) {
@@ -37,6 +40,11 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::get('/my-courses', [CoursePurchaseController::class, 'index']);
     Route::get('/my-courses/{slug}/learn', [CourseLearnController::class, 'show']);
     Route::post('/my-courses/{slug}/videos/{video}/progress', [CourseLearnController::class, 'updateProgress']);
+    Route::get('/my-courses/{slug}/videos/{video}/comments', [VideoCommentController::class, 'index']);
+    Route::post('/my-courses/{slug}/videos/{video}/comments', [VideoCommentController::class, 'store'])
+        ->middleware('throttle:10,1');
+    Route::put('/my-courses/{slug}/videos/{video}/comments/{comment}', [VideoCommentController::class, 'update']);
+    Route::delete('/my-courses/{slug}/videos/{video}/comments/{comment}', [VideoCommentController::class, 'destroy']);
     Route::get('/courses/{slug}/purchase-status', [CoursePurchaseController::class, 'status']);
     Route::post('/courses/{slug}/purchase', [CoursePurchaseController::class, 'store']);
     Route::post('/courses/{slug}/payment-slip', [CoursePurchaseController::class, 'uploadSlip']);
@@ -71,6 +79,11 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::get('/admin/sub-chapter-videos/{subChapterVideo}', [SubChapterVideoController::class, 'show']);
     Route::post('/admin/sub-chapter-videos/{subChapterVideo}', [SubChapterVideoController::class, 'update']);
     Route::delete('/admin/sub-chapter-videos/{subChapterVideo}', [SubChapterVideoController::class, 'destroy']);
+
+    Route::get('/admin/video-comments', [AdminVideoCommentController::class, 'index']);
+    Route::post('/admin/video-comments/{comment}/hide', [AdminVideoCommentController::class, 'hide']);
+    Route::post('/admin/video-comments/{comment}/unhide', [AdminVideoCommentController::class, 'unhide']);
+    Route::delete('/admin/video-comments/{comment}', [AdminVideoCommentController::class, 'destroy']);
 
     Route::get('/admin/grades', [GradeController::class, 'index']);
     Route::post('/admin/grades', [GradeController::class, 'store']);

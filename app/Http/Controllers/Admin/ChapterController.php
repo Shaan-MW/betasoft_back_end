@@ -93,6 +93,7 @@ class ChapterController extends Controller
     {
         $data = $request->validate([
             'grade_id' => ['required', 'integer', Rule::exists('grades', 'id')],
+            'medium' => ['required', 'string', Rule::in(Chapter::MEDIUMS)],
             'chapter_name' => ['required', 'string', 'max:200'],
             'description' => ['nullable', 'string'],
             'video_url' => ['required', 'url', 'max:2048'],
@@ -106,6 +107,7 @@ class ChapterController extends Controller
 
         return [
             'grade_id' => (int) $data['grade_id'],
+            'medium' => $data['medium'],
             'chapter_name' => $data['chapter_name'],
             'description' => $data['description'] ?? null,
             'video_url' => $data['video_url'],
@@ -184,6 +186,7 @@ class ChapterController extends Controller
             'id' => $chapter->id,
             'grade_id' => $chapter->grade_id,
             'grade_name' => $chapter->grade?->title,
+            'medium' => $chapter->medium,
             'chapter_name' => $chapter->chapter_name,
             'slug' => $chapter->slug,
             'description' => $chapter->description,

@@ -2,11 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicThumbnail;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class SubChapterVideo extends Model
 {
+    use HasPublicThumbnail;
+
     /**
      * @var list<string>
      */
@@ -36,5 +40,10 @@ class SubChapterVideo extends Model
     public function subChapter(): BelongsTo
     {
         return $this->belongsTo(SubChapter::class);
+    }
+
+    public function comments(): HasMany
+    {
+        return $this->hasMany(VideoComment::class);
     }
 }

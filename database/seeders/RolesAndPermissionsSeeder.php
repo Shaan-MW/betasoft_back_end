@@ -45,6 +45,8 @@ class RolesAndPermissionsSeeder extends Seeder
             'permissions.assign',
             'payments.view',
             'payments.confirm',
+            'video_comments.view',
+            'video_comments.moderate',
         ];
 
         foreach ($permissions as $name) {

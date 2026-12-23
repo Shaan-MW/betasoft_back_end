@@ -3,8 +3,7 @@
 namespace App\Http\Controllers\Student;
 
 use App\Http\Controllers\Controller;
-use App\Models\Chapter;
-use App\Models\CoursePurchase;
+use App\Http\Controllers\Student\Concerns\ResolvesOwnedCourse;
 use App\Models\SubChapterVideo;
 use App\Models\VideoProgress;
 use Illuminate\Http\JsonResponse;
@@ -12,10 +11,12 @@ use Illuminate\Http\Request;
 
 class CourseLearnController extends Controller
 {
+    use ResolvesOwnedCourse;
+
     public function show(Request $request, string $slug): JsonResponse
     {
         $user = $request->user();
-        $chapter = $this->ownedChapter($user->id, $slug);
+        $chapter = $this->ownedChapter($user, $slug);
 
         $chapter->load([
             'grade:id,title',
@@ -111,7 +112,7 @@ class CourseLearnController extends Controller
     public function updateProgress(Request $request, string $slug, SubChapterVideo $video): JsonResponse
     {
         $user = $request->user();
-        $chapter = $this->ownedChapter($user->id, $slug);
+        $chapter = $this->ownedChapter($user, $slug);
         $this->assertVideoBelongsToChapter($video, $chapter->id);
 
         $data = $request->validate([
@@ -160,38 +161,5 @@ class CourseLearnController extends Controller
             'completed_at' => optional($progress->completed_at)->toIso8601String(),
             'last_watched_at' => optional($progress->last_watched_at)->toIso8601String(),
         ]);
-    }
-
-    private function ownedChapter(int $userId, string $slug): Chapter
-    {
-        $chapter = Chapter::query()
-            ->where('is_published', true)
-            ->where('slug', $slug)
-            ->firstOrFail();
-
-        $owned = CoursePurchase::query()
-            ->where('user_id', $userId)
-            ->where('chapter_id', $chapter->id)
-            ->where('status', CoursePurchase::STATUS_COMPLETED)
-            ->exists();
-
-        if (! $owned) {
-            abort(response()->json([
-                'message' => 'Purchase this course to access lessons and videos.',
-            ], 403));
-        }
-
-        return $chapter;
-    }
-
-    private function assertVideoBelongsToChapter(SubChapterVideo $video, int $chapterId): void
-    {
-        $video->loadMissing('subChapter:id,chapter_id');
-
-        if ((int) $video->subChapter?->chapter_id !== $chapterId) {
-            abort(response()->json([
-                'message' => 'Video does not belong to this course.',
-            ], 404));
-        }
     }
 }
