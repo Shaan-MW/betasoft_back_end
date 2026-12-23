@@ -57,7 +57,7 @@ class PaymentController extends Controller
             ], 422);
         }
 
-        if (! $purchase->payment_slip_url) {
+        if (! $purchase->payment_slip_path) {
             return response()->json([
                 'message' => 'Payment slip is missing.',
             ], 422);
@@ -129,7 +129,7 @@ class PaymentController extends Controller
             'bank_account_name' => $purchase->bank_account_name,
             'bank_account_number' => $purchase->bank_account_number,
             'bank_branch' => $purchase->bank_branch,
-            'payment_slip_url' => $purchase->payment_slip_url,
+            'payment_slip_url' => $purchase->paymentSlipUrl(),
             'slip_uploaded_at' => optional($purchase->slip_uploaded_at)->toIso8601String(),
             'purchased_at' => optional($purchase->purchased_at)->toIso8601String(),
             'confirmed_at' => optional($purchase->confirmed_at)->toIso8601String(),

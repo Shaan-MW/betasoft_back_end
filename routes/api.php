@@ -11,6 +11,7 @@ use App\Http\Controllers\Admin\StudentProgressController;
 use App\Http\Controllers\Admin\SubChapterController;
 use App\Http\Controllers\Admin\SubChapterVideoController;
 use App\Http\Controllers\Admin\PaymentController;
+use App\Http\Controllers\PaymentSlipController;
 use App\Http\Controllers\Public\CourseController;
 use App\Http\Controllers\Student\CourseLearnController;
 use App\Http\Controllers\Student\CoursePurchaseController;
@@ -20,7 +21,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/courses', [CourseController::class, 'index']);
 Route::get('/courses/{slug}', [CourseController::class, 'show']);
 
-Route::middleware(['auth:sanctum'])->get('/user', function (Request $request) {
+Route::middleware(['auth:sanctum', 'active'])->get('/user', function (Request $request) {
     $user = $request->user();
 
     return [
@@ -32,13 +33,15 @@ Route::middleware(['auth:sanctum'])->get('/user', function (Request $request) {
     ];
 });
 
-Route::middleware(['auth:sanctum'])->group(function () {
+Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::get('/my-courses', [CoursePurchaseController::class, 'index']);
     Route::get('/my-courses/{slug}/learn', [CourseLearnController::class, 'show']);
     Route::post('/my-courses/{slug}/videos/{video}/progress', [CourseLearnController::class, 'updateProgress']);
     Route::get('/courses/{slug}/purchase-status', [CoursePurchaseController::class, 'status']);
     Route::post('/courses/{slug}/purchase', [CoursePurchaseController::class, 'store']);
     Route::post('/courses/{slug}/payment-slip', [CoursePurchaseController::class, 'uploadSlip']);
+    Route::get('/payment-slips/{purchase}/{filename}', [PaymentSlipController::class, 'show'])
+        ->name('payment-slips.show');
 
     Route::get('/admin/payments', [PaymentController::class, 'index']);
     Route::get('/admin/payments/confirmations', [PaymentController::class, 'confirmations']);

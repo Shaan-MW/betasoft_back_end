@@ -159,15 +159,19 @@ class CoursePurchaseController extends Controller
 
         /** @var UploadedFile $file */
         $file = $request->file('payment_slip');
-        $this->deleteSlip($purchase->payment_slip_url);
-        $path = $file->store('payment-slips', 'public');
+        $previousSlip = $purchase->payment_slip_path;
+        $path = $file->store('payment-slips', 'local');
 
         $purchase->update([
-            'payment_slip_url' => Storage::disk('public')->url($path),
+            'payment_slip_path' => $path,
             'slip_uploaded_at' => now(),
             'status' => CoursePurchase::STATUS_AWAITING_CONFIRMATION,
             'admin_note' => null,
         ]);
+
+        if ($previousSlip && $previousSlip !== $path) {
+            Storage::disk('local')->delete($previousSlip);
+        }
 
         return response()->json([
             'message' => 'Payment slip uploaded. Waiting for admin confirmation.',
@@ -231,7 +235,7 @@ class CoursePurchaseController extends Controller
             'bank_account_name' => $purchase->bank_account_name,
             'bank_account_number' => $purchase->bank_account_number,
             'bank_branch' => $purchase->bank_branch,
-            'payment_slip_url' => $purchase->payment_slip_url,
+            'payment_slip_url' => $purchase->paymentSlipUrl(),
             'slip_uploaded_at' => optional($purchase->slip_uploaded_at)->toIso8601String(),
             'purchased_at' => optional($purchase->purchased_at)->toIso8601String(),
             'confirmed_at' => optional($purchase->confirmed_at)->toIso8601String(),
@@ -250,19 +254,5 @@ class CoursePurchaseController extends Controller
                 'price' => number_format((float) $chapter->price, 2, '.', ''),
             ],
         ];
-    }
-
-    private function deleteSlip(?string $url): void
-    {
-        if (! $url) {
-            return;
-        }
-
-        $prefix = rtrim(Storage::disk('public')->url(''), '/').'/';
-        if (! str_starts_with($url, $prefix)) {
-            return;
-        }
-
-        Storage::disk('public')->delete(substr($url, strlen($prefix)));
     }
 }

@@ -15,33 +15,21 @@ class DatabaseSeeder extends Seeder
     {
         $this->call(RolesAndPermissionsSeeder::class);
 
-        $this->seedAccount(
-            env('ADMIN_EMAIL', 'admin@betasoft.lk'),
-            env('ADMIN_PASSWORD'),
-            'Betasoft Admin',
-            'admin',
-        );
-
-        $this->seedAccount(
-            env('STUDENT_EMAIL', 'student@betasoft.lk'),
-            env('STUDENT_PASSWORD'),
-            'Betasoft Student',
-            'student',
-        );
-
-        $this->call(ShowcaseDemoSeeder::class);
+        $this->seedAdmin(env('ADMIN_EMAIL', 'admin@betasoft.lk'), env('ADMIN_PASSWORD'));
     }
 
-    private function seedAccount(mixed $email, mixed $password, string $name, string $role): void
+    private function seedAdmin(mixed $email, mixed $password): void
     {
         if (! is_string($email) || $email === '' || ! is_string($password) || $password === '') {
+            $this->command?->warn('ADMIN_EMAIL or ADMIN_PASSWORD is not set; skipped the admin account.');
+
             return;
         }
 
         $user = User::query()->updateOrCreate(
             ['email' => $email],
             [
-                'name' => $name,
+                'name' => 'Betasoft Admin',
                 'password' => $password,
             ],
         );
@@ -50,7 +38,7 @@ class DatabaseSeeder extends Seeder
             'user_account_status' => 'active',
         ])->save();
 
-        Role::findOrCreate($role, 'web');
-        $user->syncRoles([$role]);
+        Role::findOrCreate('admin', 'web');
+        $user->syncRoles(['admin']);
     }
 }

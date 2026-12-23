@@ -28,7 +28,7 @@ class CoursePurchase extends Model
         'bank_account_name',
         'bank_account_number',
         'bank_branch',
-        'payment_slip_url',
+        'payment_slip_path',
         'slip_uploaded_at',
         'status',
         'purchased_at',
@@ -68,6 +68,18 @@ class CoursePurchase extends Model
     public function isCompleted(): bool
     {
         return $this->status === self::STATUS_COMPLETED;
+    }
+
+    public function paymentSlipUrl(): ?string
+    {
+        if (! $this->payment_slip_path) {
+            return null;
+        }
+
+        return route('payment-slips.show', [
+            'purchase' => $this->id,
+            'filename' => basename($this->payment_slip_path),
+        ]);
     }
 
     public static function generateVoucherNumber(): string
