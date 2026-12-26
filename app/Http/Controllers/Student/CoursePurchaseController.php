@@ -9,6 +9,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 
 class CoursePurchaseController extends Controller
 {
@@ -73,13 +74,26 @@ class CoursePurchaseController extends Controller
         }
 
         if ($existing) {
+            if (
+                $request->filled('payment_method')
+                && in_array($existing->status, [
+                    CoursePurchase::STATUS_PENDING_PAYMENT,
+                    CoursePurchase::STATUS_REJECTED,
+                ], true)
+            ) {
+                $method = $request->validate([
+                    'payment_method' => ['required', 'string', Rule::in(CoursePurchase::METHODS)],
+                ])['payment_method'];
+                $existing->update(['payment_method' => $method]);
+            }
+
             return response()->json([
                 'message' => 'Payment voucher already created.',
-                'purchase' => $this->voucherPayload($existing, $chapter, $user),
+                'purchase' => $this->voucherPayload($existing->fresh(), $chapter, $user),
             ]);
         }
 
-        $bank = CoursePurchase::bankDetails();
+        $bank = CoursePurchase::bankSnapshot();
 
         if ((float) $chapter->price <= 0) {
             $purchase = CoursePurchase::query()->create([
@@ -87,10 +101,7 @@ class CoursePurchaseController extends Controller
                 'chapter_id' => $chapter->id,
                 'voucher_number' => CoursePurchase::generateVoucherNumber(),
                 'amount' => 0,
-                'bank_name' => $bank['name'],
-                'bank_account_name' => $bank['account_name'],
-                'bank_account_number' => $bank['account_number'],
-                'bank_branch' => $bank['branch'],
+                ...$bank,
                 'status' => CoursePurchase::STATUS_COMPLETED,
                 'purchased_at' => now(),
                 'confirmed_at' => now(),
@@ -102,15 +113,17 @@ class CoursePurchaseController extends Controller
             ], 201);
         }
 
+        $method = $request->validate([
+            'payment_method' => ['required', 'string', Rule::in(CoursePurchase::METHODS)],
+        ])['payment_method'];
+
         $purchase = CoursePurchase::query()->create([
             'user_id' => $user->id,
             'chapter_id' => $chapter->id,
             'voucher_number' => CoursePurchase::generateVoucherNumber(),
             'amount' => $chapter->price,
-            'bank_name' => $bank['name'],
-            'bank_account_name' => $bank['account_name'],
-            'bank_account_number' => $bank['account_number'],
-            'bank_branch' => $bank['branch'],
+            'payment_method' => $method,
+            ...$bank,
             'status' => CoursePurchase::STATUS_PENDING_PAYMENT,
         ]);
 
@@ -126,7 +139,7 @@ class CoursePurchaseController extends Controller
         $this->assertActiveStudent($user);
 
         $request->validate([
-            'payment_slip' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
+            'payment_slip' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:2048'],
         ]);
 
         $chapter = Chapter::query()
@@ -231,6 +244,8 @@ class CoursePurchaseController extends Controller
             'status' => $purchase->status,
             'voucher_number' => $purchase->voucher_number,
             'amount' => number_format((float) $purchase->amount, 2, '.', ''),
+            'payment_method' => $purchase->payment_method,
+            'bank' => CoursePurchase::bankDetails(),
             'bank_name' => $purchase->bank_name,
             'bank_account_name' => $purchase->bank_account_name,
             'bank_account_number' => $purchase->bank_account_number,

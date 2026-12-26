@@ -16,14 +16,23 @@ class CoursePurchase extends Model
 
     public const STATUS_REJECTED = 'rejected';
 
+    public const METHOD_BANK = 'bank';
+
+    public const METHOD_QR = 'qr';
+
+    /** @var list<string> */
+    public const METHODS = [self::METHOD_BANK, self::METHOD_QR];
+
     /**
      * @var list<string>
      */
     protected $fillable = [
         'user_id',
         'chapter_id',
+        'order_id',
         'voucher_number',
         'amount',
+        'payment_method',
         'bank_name',
         'bank_account_name',
         'bank_account_number',
@@ -60,6 +69,11 @@ class CoursePurchase extends Model
         return $this->belongsTo(Chapter::class);
     }
 
+    public function order(): BelongsTo
+    {
+        return $this->belongsTo(Order::class);
+    }
+
     public function confirmer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'confirmed_by');
@@ -92,15 +106,37 @@ class CoursePurchase extends Model
     }
 
     /**
-     * @return array{name: string, account_name: string, account_number: string, branch: string}
+     * @return array{account_name: string, accounts: list<array{bank: string, account_number: string}>}
      */
     public static function bankDetails(): array
     {
+        $accounts = [];
+        foreach (config('betasoft.bank.accounts', []) as $account) {
+            $accounts[] = [
+                'bank' => (string) ($account['bank'] ?? ''),
+                'account_number' => (string) ($account['account_number'] ?? ''),
+            ];
+        }
+
         return [
-            'name' => (string) config('betasoft.bank.name'),
             'account_name' => (string) config('betasoft.bank.account_name'),
-            'account_number' => (string) config('betasoft.bank.account_number'),
-            'branch' => (string) config('betasoft.bank.branch'),
+            'accounts' => $accounts,
+        ];
+    }
+
+    /**
+     * Snapshot stored on the purchase so admin can still see which account was shown.
+     *
+     * @return array{bank_name: string, bank_account_name: string, bank_account_number: string, bank_branch: null}
+     */
+    public static function bankSnapshot(): array
+    {
+        $details = self::bankDetails();
+        return [
+            'bank_name' => implode(' / ', array_column($details['accounts'], 'bank')),
+            'bank_account_name' => $details['account_name'],
+            'bank_account_number' => implode(' / ', array_column($details['accounts'], 'account_number')),
+            'bank_branch' => null,
         ];
     }
 }

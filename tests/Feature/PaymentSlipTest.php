@@ -39,7 +39,9 @@ class PaymentSlipTest extends TestCase
         $admin = User::factory()->create();
         $admin->assignRole('admin');
 
-        $this->actingAs($owner)->postJson('/api/courses/algebra/purchase')->assertCreated();
+        $this->actingAs($owner)->postJson('/api/courses/algebra/purchase', [
+            'payment_method' => 'bank',
+        ])->assertCreated();
 
         $upload = $this->actingAs($owner)->post('/api/courses/algebra/payment-slip', [
             'payment_slip' => UploadedFile::fake()->create('slip.pdf', 100, 'application/pdf'),
@@ -55,6 +57,66 @@ class PaymentSlipTest extends TestCase
         $this->actingAs($owner)->get($url)->assertOk();
         $this->actingAs($admin)->get($url)->assertOk();
         $this->actingAs($other)->getJson($url)->assertForbidden();
+    }
+
+    public function test_purchase_requires_a_payment_method(): void
+    {
+        $grade = Grade::query()->create(['title' => 'Grade 10', 'slug' => 'grade-10']);
+        Chapter::query()->forceCreate([
+            'grade_id' => $grade->id,
+            'chapter_name' => 'Algebra',
+            'slug' => 'algebra',
+            'price' => 1500,
+            'is_published' => true,
+        ]);
+
+        $this->actingAs($this->student())
+            ->postJson('/api/courses/algebra/purchase')
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['payment_method']);
+    }
+
+    public function test_qr_purchase_returns_bank_accounts_and_method(): void
+    {
+        $grade = Grade::query()->create(['title' => 'Grade 10', 'slug' => 'grade-10']);
+        Chapter::query()->forceCreate([
+            'grade_id' => $grade->id,
+            'chapter_name' => 'Algebra',
+            'slug' => 'algebra',
+            'price' => 1500,
+            'is_published' => true,
+        ]);
+
+        $response = $this->actingAs($this->student())->postJson('/api/courses/algebra/purchase', [
+            'payment_method' => 'qr',
+        ]);
+
+        $response->assertCreated()
+            ->assertJsonPath('purchase.payment_method', 'qr')
+            ->assertJsonPath('purchase.bank.account_name', 'K.Chandra Balan')
+            ->assertJsonPath('purchase.bank.accounts.0.account_number', '033020201753')
+            ->assertJsonPath('purchase.bank.accounts.1.account_number', '016200130030773');
+    }
+
+    public function test_slip_larger_than_2mb_is_rejected(): void
+    {
+        $grade = Grade::query()->create(['title' => 'Grade 10', 'slug' => 'grade-10']);
+        Chapter::query()->forceCreate([
+            'grade_id' => $grade->id,
+            'chapter_name' => 'Algebra',
+            'slug' => 'algebra',
+            'price' => 1500,
+            'is_published' => true,
+        ]);
+
+        $student = $this->student();
+        $this->actingAs($student)->postJson('/api/courses/algebra/purchase', [
+            'payment_method' => 'bank',
+        ])->assertCreated();
+
+        $this->actingAs($student)->post('/api/courses/algebra/payment-slip', [
+            'payment_slip' => UploadedFile::fake()->create('slip.pdf', 2049, 'application/pdf'),
+        ], ['Accept' => 'application/json'])->assertStatus(422);
     }
 
     public function test_blocked_account_loses_its_session(): void

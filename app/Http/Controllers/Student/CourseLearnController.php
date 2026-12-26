@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Student;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Student\Concerns\ResolvesOwnedCourse;
+use App\Models\CourseReview;
 use App\Models\SubChapterVideo;
 use App\Models\VideoProgress;
 use Illuminate\Http\JsonResponse;
@@ -106,6 +107,12 @@ class CourseLearnController extends Controller
                 'continue_video_id' => $continueVideoId,
             ],
             'lessons' => $lessons,
+            'review' => [
+                'submitted' => CourseReview::query()
+                    ->where('user_id', $user->id)
+                    ->where('chapter_id', $chapter->id)
+                    ->exists(),
+            ],
         ]);
     }
 

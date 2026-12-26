@@ -19,6 +19,7 @@ class PaymentController extends Controller
                 'chapter:id,chapter_name,slug,grade_id',
                 'chapter.grade:id,title',
                 'confirmer:id,name',
+                'order',
             ])
             ->latest('id')
             ->get()
@@ -38,6 +39,7 @@ class PaymentController extends Controller
                 'user:id,name,email',
                 'chapter:id,chapter_name,slug,grade_id',
                 'chapter.grade:id,title',
+                'order',
             ])
             ->latest('slip_uploaded_at')
             ->get()
@@ -63,19 +65,32 @@ class PaymentController extends Controller
             ], 422);
         }
 
-        $purchase->update([
-            'status' => CoursePurchase::STATUS_COMPLETED,
-            'purchased_at' => $purchase->purchased_at ?? now(),
-            'confirmed_at' => now(),
-            'confirmed_by' => $request->user()->id,
-            'admin_note' => null,
-        ]);
+        $this->purchasesForPayment($purchase)->each(function (CoursePurchase $row) use ($request) {
+            $row->update([
+                'status' => CoursePurchase::STATUS_COMPLETED,
+                'purchased_at' => $row->purchased_at ?? now(),
+                'confirmed_at' => now(),
+                'confirmed_by' => $request->user()->id,
+                'admin_note' => null,
+            ]);
+        });
+
+        if ($purchase->order_id) {
+            $purchase->order?->update([
+                'status' => CoursePurchase::STATUS_COMPLETED,
+                'purchased_at' => $purchase->order->purchased_at ?? now(),
+                'confirmed_at' => now(),
+                'confirmed_by' => $request->user()->id,
+                'admin_note' => null,
+            ]);
+        }
 
         return response()->json($this->payload($purchase->fresh()->load([
             'user:id,name,email',
             'chapter:id,chapter_name,slug,grade_id',
             'chapter.grade:id,title',
             'confirmer:id,name',
+            'order',
         ])));
     }
 
@@ -93,18 +108,32 @@ class PaymentController extends Controller
             ], 422);
         }
 
-        $purchase->update([
-            'status' => CoursePurchase::STATUS_REJECTED,
-            'admin_note' => $data['admin_note'] ?? 'Payment slip rejected. Please upload a clear slip.',
-            'confirmed_at' => null,
-            'confirmed_by' => null,
-        ]);
+        $note = $data['admin_note'] ?? 'Payment slip rejected. Please upload a clear slip.';
+
+        $this->purchasesForPayment($purchase)->each(function (CoursePurchase $row) use ($note) {
+            $row->update([
+                'status' => CoursePurchase::STATUS_REJECTED,
+                'admin_note' => $note,
+                'confirmed_at' => null,
+                'confirmed_by' => null,
+            ]);
+        });
+
+        if ($purchase->order_id) {
+            $purchase->order?->update([
+                'status' => CoursePurchase::STATUS_REJECTED,
+                'admin_note' => $note,
+                'confirmed_at' => null,
+                'confirmed_by' => null,
+            ]);
+        }
 
         return response()->json($this->payload($purchase->fresh()->load([
             'user:id,name,email',
             'chapter:id,chapter_name,slug,grade_id',
             'chapter.grade:id,title',
             'confirmer:id,name',
+            'order',
         ])));
     }
 
@@ -125,6 +154,7 @@ class PaymentController extends Controller
             'voucher_number' => $purchase->voucher_number,
             'status' => $purchase->status,
             'amount' => number_format((float) $purchase->amount, 2, '.', ''),
+            'payment_method' => $purchase->payment_method,
             'bank_name' => $purchase->bank_name,
             'bank_account_name' => $purchase->bank_account_name,
             'bank_account_number' => $purchase->bank_account_number,
@@ -150,6 +180,25 @@ class PaymentController extends Controller
                 'id' => $purchase->confirmer->id,
                 'name' => $purchase->confirmer->name,
             ] : null,
+            'order_id' => $purchase->order_id,
+            'order_voucher' => $purchase->order?->voucher_number,
+            'order_amount' => $purchase->order
+                ? number_format((float) $purchase->order->amount, 2, '.', '')
+                : null,
         ];
+    }
+
+    /**
+     * @return \Illuminate\Support\Collection<int, CoursePurchase>
+     */
+    private function purchasesForPayment(CoursePurchase $purchase)
+    {
+        if (! $purchase->order_id) {
+            return collect([$purchase]);
+        }
+
+        return CoursePurchase::query()
+            ->where('order_id', $purchase->order_id)
+            ->get();
     }
 }
