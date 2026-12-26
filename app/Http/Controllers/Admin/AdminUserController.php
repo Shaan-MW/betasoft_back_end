@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Admin\Concerns\AuthorizesAdminPermission;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Rules\SriLankanMobile;
+use App\Support\SriLankanPhone;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -33,14 +35,18 @@ class AdminUserController extends Controller
     {
         $this->authorizePermission($request, 'users.create');
 
+        $this->normalizePhone($request);
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'confirmed', Password::defaults()],
-            'phone' => ['nullable', 'string', 'max:30'],
+            'phone' => ['nullable', 'string', new SriLankanMobile, 'unique:users,phone'],
             'status' => ['sometimes', Rule::in(['active', 'blocked'])],
             'roles' => ['required', 'array', 'min:1'],
             'roles.*' => ['string', Rule::exists('roles', 'name')->where('guard_name', 'web')],
+        ], [
+            'phone.unique' => 'This phone number is already registered.',
         ]);
 
         $user = User::query()->create([
@@ -63,14 +69,18 @@ class AdminUserController extends Controller
     {
         $this->authorizePermission($request, 'users.update');
 
+        $this->normalizePhone($request);
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'password' => ['nullable', 'confirmed', Password::defaults()],
-            'phone' => ['nullable', 'string', 'max:30'],
+            'phone' => ['nullable', 'string', new SriLankanMobile, Rule::unique('users', 'phone')->ignore($user->id)],
             'status' => ['required', Rule::in(['active', 'blocked'])],
             'roles' => ['required', 'array', 'min:1'],
             'roles.*' => ['string', Rule::exists('roles', 'name')->where('guard_name', 'web')],
+        ], [
+            'phone.unique' => 'This phone number is already registered.',
         ]);
 
         $actor = $request->user();
@@ -122,6 +132,16 @@ class AdminUserController extends Controller
         $user->delete();
 
         return response()->json(null, 204);
+    }
+
+    /** Store phone numbers in one canonical form so duplicates are caught. */
+    private function normalizePhone(Request $request): void
+    {
+        $phone = $request->input('phone');
+
+        if (is_string($phone) && trim($phone) !== '') {
+            $request->merge(['phone' => SriLankanPhone::normalize($phone) ?? trim($phone)]);
+        }
     }
 
     /**
