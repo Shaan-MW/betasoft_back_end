@@ -21,7 +21,7 @@ class CourseController extends Controller
         $query = Chapter::query()
             ->where('is_published', true)
             ->with('grade:id,title')
-            ->withCount('subChapters')
+            ->withCount(['subChapters', 'videos'])
             ->when(
                 $request->integer('grade_id') > 0,
                 fn ($q) => $q->where('grade_id', $request->integer('grade_id')),
@@ -85,7 +85,7 @@ class CourseController extends Controller
             ->where('is_published', true)
             ->where('slug', $slug)
             ->with(['grade:id,title', 'subChapters.videos'])
-            ->withCount('subChapters')
+            ->withCount(['subChapters', 'videos'])
             ->firstOrFail();
 
         return response()->json($this->detailPayload($chapter));
@@ -107,6 +107,7 @@ class CourseController extends Controller
             'medium' => $chapter->medium,
             'price' => number_format((float) $chapter->price, 2, '.', ''),
             'sub_chapters_count' => (int) $chapter->sub_chapters_count,
+            'videos_count' => (int) ($chapter->videos_count ?? 0),
             'sort_order' => $chapter->sort_order,
         ];
     }

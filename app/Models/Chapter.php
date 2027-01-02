@@ -6,6 +6,7 @@ use App\Models\Concerns\HasPublicThumbnail;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 
 class Chapter extends Model
 {
@@ -49,6 +50,11 @@ class Chapter extends Model
     public function subChapters(): HasMany
     {
         return $this->hasMany(SubChapter::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    public function videos(): HasManyThrough
+    {
+        return $this->hasManyThrough(SubChapterVideo::class, SubChapter::class);
     }
 
     public function purchases(): HasMany

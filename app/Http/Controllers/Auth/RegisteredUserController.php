@@ -37,6 +37,7 @@ class RegisteredUserController extends Controller
             'address' => ['required', 'string', 'max:500'],
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
         ], [
+            'email.unique' => 'This email is already registered.',
             'phone.unique' => 'This phone number is already registered.',
         ]);
 

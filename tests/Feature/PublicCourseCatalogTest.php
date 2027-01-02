@@ -26,7 +26,9 @@ class PublicCourseCatalogTest extends TestCase
             ->assertOk()
             ->assertJsonCount(1)
             ->assertJsonPath('0.chapter_name', 'Networking')
-            ->assertJsonPath('0.medium', 'tamil');
+            ->assertJsonPath('0.medium', 'tamil')
+            ->assertJsonPath('0.sub_chapters_count', 0)
+            ->assertJsonPath('0.videos_count', 0);
         $this->getJson('/api/courses?q=python')->assertOk()->assertJsonCount(2);
         $this->getJson('/api/courses?q=python&grade_id='.$g11->id.'&medium=english')
             ->assertOk()

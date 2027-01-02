@@ -24,11 +24,13 @@ use App\Http\Controllers\Student\VideoCommentController;
 use App\Http\Controllers\Admin\VideoCommentController as AdminVideoCommentController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Public\GradeController as GradeControllerForDropdown;
 
 Route::get('/courses', [CourseController::class, 'index']);
 Route::get('/courses/filters', [CourseController::class, 'filters']);
 Route::get('/courses/{slug}', [CourseController::class, 'show']);
 Route::get('/reviews', [PublicCourseReviewController::class, 'index']);
+Route::get('/grades', [GradeControllerForDropdown::class, 'index']);
 
 Route::middleware(['auth:sanctum', 'active'])->get('/user', function (Request $request) {
     $user = $request->user();
